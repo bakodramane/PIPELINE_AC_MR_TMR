@@ -28,7 +28,15 @@ import {
 } from "../types/ui";
 import { MODELS_BY_TIER, DEFAULT_MR_MODEL, getModelInfo } from "../providers/model-registry";
 import type { Model } from "../providers/types";
-import { subheadingsFor, NOT_AVAILABLE_NOTE } from "../generators/mr-subheadings";
+import {
+  subheadingsFor,
+  NOT_AVAILABLE_NOTE,
+  QUESTIONNAIRE_ITEMS_SUBHEADING,
+} from "../generators/mr-subheadings";
+import {
+  essentialItemsSentence,
+  type EssentialItemsSummaryLike,
+} from "../generators/essential-items-sentence";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -225,13 +233,19 @@ function SubheadingLabel({ label }: { label: string }) {
  * every claim from a pre-sub-heading draft) render first, ungrouped.  A
  * sub-heading with no claims shows the standard "not available" note.
  * Sections without sub-headings render as a flat claim list.
+ *
+ * For §7, when an essential-items assessment exists, the derived coverage
+ * sentence is injected under the "Questionnaire(s) and items covered"
+ * sub-heading (after its claims), matching the exported document.
  */
 function SectionClaimsList({
   sectionNumber,
   claims,
+  essentialItemsText,
 }: {
   sectionNumber: number;
   claims: Claim[];
+  essentialItemsText?: string | null;
 }) {
   const subheadings = subheadingsFor(sectionNumber);
 
@@ -256,17 +270,23 @@ function SectionClaimsList({
       ))}
       {subheadings.map((label) => {
         const group = claims.filter((c) => c.subheading === label);
+        const injectEi =
+          !!essentialItemsText && label === QUESTIONNAIRE_ITEMS_SUBHEADING;
         return (
           <div key={label}>
             <SubheadingLabel label={label} />
-            {group.length === 0 ? (
+            {group.map((claim) => (
+              <ClaimItem key={claim.claim_id} claim={claim} />
+            ))}
+            {injectEi && (
+              <p className="py-2 text-sm text-gray-600 italic">
+                {essentialItemsText}
+              </p>
+            )}
+            {group.length === 0 && !injectEi && (
               <p className="py-2 text-sm text-gray-400 italic">
                 {NOT_AVAILABLE_NOTE}
               </p>
-            ) : (
-              group.map((claim) => (
-                <ClaimItem key={claim.claim_id} claim={claim} />
-              ))
             )}
           </div>
         );
@@ -291,6 +311,7 @@ function SectionCard({
   onGenerate,
   isGenerating,
   isAnyGenerating,
+  essentialItemsText,
 }: {
   section: SectionInfo;
   isExpanded: boolean;
@@ -303,6 +324,7 @@ function SectionCard({
   onGenerate: () => void;
   isGenerating: boolean;
   isAnyGenerating: boolean;
+  essentialItemsText?: string | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [editClaims, setEditClaims] = useState<Claim[]>([]);
@@ -543,7 +565,16 @@ function SectionCard({
       {/* ── Normal expanded body ────────────────────────────────────────── */}
       {isExpanded && !editing && (
         <div className="border-t border-gray-100 bg-gray-50 px-4 py-3">
-          {section.status === "not_generated" ? (
+          {/* When an essential-items sentence applies (§7), always render the
+              grouped sub-headings so the derived sentence shows even if the
+              section has no claims yet — matching the exported document. */}
+          {essentialItemsText ? (
+            <SectionClaimsList
+              sectionNumber={section.number}
+              claims={section.claims}
+              essentialItemsText={essentialItemsText}
+            />
+          ) : section.status === "not_generated" ? (
             <p className="text-sm text-gray-400 italic">
               This section has not been generated yet. Use the "Generate all
               sections" button above.
@@ -564,6 +595,7 @@ function SectionCard({
             <SectionClaimsList
               sectionNumber={section.number}
               claims={section.claims}
+              essentialItemsText={essentialItemsText}
             />
           )}
 
@@ -701,6 +733,41 @@ const MrReview: FC<MrReviewProps> = ({
       (localStorage.getItem("agcensus_mr_model") as Model | null) ??
       DEFAULT_MR_MODEL,
   );
+  // Derived essential-items sentence for §7, or null when no assessment exists.
+  const [essentialItemsText, setEssentialItemsText] = useState<string | null>(
+    null,
+  );
+
+  // ── Load essential-items assessment summary (drives the §7 sentence) ──────
+
+  useEffect(() => {
+    let cancelled = false;
+    readTextFile(
+      joinPath(projectDir, "drafts", "essential-items", "_assessment.json"),
+    )
+      .then((raw) => {
+        const parsed = JSON.parse(raw) as {
+          summary?: EssentialItemsSummaryLike & { collected?: number };
+        };
+        const summary = parsed.summary;
+        if (
+          !cancelled &&
+          summary &&
+          typeof summary.collected === "number"
+        ) {
+          setEssentialItemsText(essentialItemsSentence(summary));
+        } else if (!cancelled) {
+          setEssentialItemsText(null);
+        }
+      })
+      .catch(() => {
+        // Assessment absent — no sentence; §7 renders its normal content.
+        if (!cancelled) setEssentialItemsText(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectDir]);
 
   // ── Load _claims.json ─────────────────────────────────────────────────────
 
@@ -1318,6 +1385,9 @@ const MrReview: FC<MrReviewProps> = ({
                 onGenerate={() => void handleGenerateSection(section.number)}
                 isGenerating={generatingSection === section.number}
                 isAnyGenerating={generating}
+                essentialItemsText={
+                  section.number === 7 ? essentialItemsText : null
+                }
               />
             ))}
           </div>

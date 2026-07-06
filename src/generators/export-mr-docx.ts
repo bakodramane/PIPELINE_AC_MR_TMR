@@ -25,7 +25,12 @@ import {
 } from "docx";
 import type { Manifest, ClaimsJson, Claim } from "../project/schema";
 import { MR_SECTION_TITLES } from "../types/ui";
-import { subheadingsFor, NOT_AVAILABLE_NOTE } from "./mr-subheadings";
+import {
+  subheadingsFor,
+  NOT_AVAILABLE_NOTE,
+  QUESTIONNAIRE_ITEMS_SUBHEADING,
+} from "./mr-subheadings";
+import { essentialItemsSentence } from "./essential-items-sentence";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -60,6 +65,14 @@ function subheadingParagraph(label: string): Paragraph {
     children: [
       new TextRun({ text: label, bold: true, color: FAO_GREEN, size: 24 }),
     ],
+  });
+}
+
+/** The derived essential-items sentence, rendered as an italic paragraph. */
+function essentialItemsParagraph(text: string): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text, italics: true })],
+    spacing: { before: 80, after: 80 },
   });
 }
 
@@ -116,6 +129,7 @@ interface EiSummary {
   collected: number;
   partial: number;
   total_assessed: number;
+  questionnaire_indexed?: boolean;
 }
 
 export async function exportMrDocx(projectDir: string, clean = false): Promise<string> {
@@ -132,7 +146,8 @@ export async function exportMrDocx(projectDir: string, clean = false): Promise<s
     // _claims.json absent — all sections show "not available" boilerplate
   }
 
-  // Read essential items summary if available — injected after §5
+  // Read essential items summary if available — injected under §7's
+  // "Questionnaire(s) and items covered" sub-heading (WCA 2020 template home).
   let eiSummary: EiSummary | null = null;
   try {
     const assessmentPath = path.join(projectDir, "drafts", "essential-items", "_assessment.json");
@@ -214,7 +229,11 @@ export async function exportMrDocx(projectDir: string, clean = false): Promise<s
     const claims = sectionData?.claims ?? [];
     const subheadings = subheadingsFor(n);
 
-    if (claims.length === 0) {
+    // §7 only: the derived essential-items sentence, injected under the
+    // "Questionnaire(s) and items covered" sub-heading when an assessment exists.
+    const eiText = n === 7 && eiSummary ? essentialItemsSentence(eiSummary) : null;
+
+    if (claims.length === 0 && !eiText) {
       // No sourceable content for this section — single section-level note.
       // Approval status does not gate the export.
       children.push(notAvailableParagraph());
@@ -235,28 +254,20 @@ export async function exportMrDocx(projectDir: string, clean = false): Promise<s
       for (const label of subheadings) {
         children.push(subheadingParagraph(label));
         const group = claims.filter((c) => c.subheading === label);
-        if (group.length === 0) {
+        for (const claim of group) {
+          children.push(...claimParagraphs(claim, clean));
+        }
+        // Inject the essential-items sentence after this sub-heading's own
+        // claims (§7 "Questionnaire(s) and items covered" only).
+        const injectEi = eiText && label === QUESTIONNAIRE_ITEMS_SUBHEADING;
+        if (injectEi) {
+          children.push(essentialItemsParagraph(eiText));
+        }
+        // Empty sub-heading with no injected content → standard "not available".
+        if (group.length === 0 && !injectEi) {
           children.push(notAvailableParagraph());
-        } else {
-          for (const claim of group) {
-            children.push(...claimParagraphs(claim, clean));
-          }
         }
       }
-    }
-
-    // After §5 (census coverage topics): inject EI count sentence if assessment exists
-    if (n === 5 && eiSummary) {
-      const partialNote = eiSummary.partial > 0 ? ` (${eiSummary.partial} partially)` : "";
-      const eiText =
-        `The census questionnaire collected ${eiSummary.collected} of the 23 ` +
-        `WCA 2020 essential items${partialNote}.`;
-      children.push(
-        new Paragraph({
-          children: [new TextRun({ text: eiText, italics: true })],
-          spacing: { before: 80, after: 80 },
-        }),
-      );
     }
 
     // Thin rule between sections (not after the last)

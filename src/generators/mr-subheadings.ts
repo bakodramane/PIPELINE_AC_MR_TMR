@@ -54,6 +54,15 @@ export const SECTION_SUBHEADINGS: Record<number, string[]> = {
 export const NOT_AVAILABLE_NOTE =
   "Information on this point was not available in the source documents provided.";
 
+/**
+ * The §7 sub-heading under which questionnaire content — including the derived
+ * essential-items coverage sentence — belongs.  Exported as a named constant so
+ * the exporters and the MrReview screen agree on the exact label without
+ * repeating the magic string.
+ */
+export const QUESTIONNAIRE_ITEMS_SUBHEADING =
+  "Questionnaire(s) and items covered";
+
 /** Returns the ordered sub-heading labels for a section, or [] when it has none. */
 export function subheadingsFor(sectionNumber: number): string[] {
   return SECTION_SUBHEADINGS[sectionNumber] ?? [];

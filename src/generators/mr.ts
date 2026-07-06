@@ -113,11 +113,31 @@ const SECTION_KEYWORDS: Record<number, string[]> = {
     "province", "district", "region", "threshold", "size", "cut-off",
     "sub-threshold", "national",
   ],
+  // §7 Methodology now has seven WCA template sub-headings; the keyword set
+  // spans all of them so retrieval covers the full methodological breadth
+  // rather than a narrow slice (grouped below by sub-heading).
   7: [
-    "methodology", "method", "modular", "classical", "register", "frame",
-    "sample", "enumeration", "complete", "questionnaire", "interview", "CAPI",
-    "paper", "digital", "design", "stratification", "cluster", "probability",
-    "WCA 2020", "essential items", "thematic",
+    "methodology", "method",
+    // Methodological modality for conducting the census
+    "modality", "classical", "traditional", "modular", "integrated", "AGRIS",
+    "register-based", "register",
+    // Relation to other censuses
+    "population and housing census", "population census",
+    "prior agricultural census", "previous census", "preceding census",
+    // Frames
+    "frame", "list frame", "area frame", "sampling frame", "master sample",
+    // Complete and/or sample enumeration methods
+    "complete enumeration", "sample enumeration", "complete", "enumeration",
+    "cut-off", "cut-off threshold",
+    // Sample design
+    "sample", "sample design", "stratification", "stratified", "sampling unit",
+    "sample size", "selection probability", "probability", "cluster", "two-stage",
+    // Data collection methods
+    "data collection", "CAPI", "PAPI", "face-to-face interview", "interview",
+    "self-enumeration", "telephone", "paper", "digital", "tablet",
+    // Questionnaire(s) and items covered
+    "questionnaire", "form", "schedule", "items collected", "essential items",
+    "WCA 2020", "thematic", "core module", "supplementary module",
   ],
   8: [
     "technology", "device", "tablet", "smartphone", "mobile", "software",
@@ -217,10 +237,16 @@ const SECTION_MAX_TOKENS: Record<number, number> = {
  * Per-section maxPages override for evidence retrieval.
  * Section 1 (Historical Outline) uses 30 pages to ensure the first-census-year
  * reference (which may appear on a less prominent page) is surfaced.
+ * Section 7 (Methodology) uses 35 pages: it has seven WCA sub-headings spanning
+ * the full methodological breadth, so it needs a wider retrieval pool than the
+ * single-topic sections to populate every sub-heading (this was a prior quality
+ * gap — Pakistan §7 returned thin content).  The per-call token budget
+ * (SECTION_MAX_TOKENS) is unchanged, so cost control on output stays in force.
  * All other sections default to 20.
  */
 const SECTION_MAX_PAGES: Record<number, number> = {
   1: 30,
+  7: 35,
 };
 
 // ---------------------------------------------------------------------------

@@ -24,7 +24,15 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Manifest, ClaimsJson, Claim } from "../project/schema";
 import { MR_SECTION_TITLES } from "../types/ui";
-import { subheadingsFor, NOT_AVAILABLE_NOTE } from "./mr-subheadings";
+import {
+  subheadingsFor,
+  NOT_AVAILABLE_NOTE,
+  QUESTIONNAIRE_ITEMS_SUBHEADING,
+} from "./mr-subheadings";
+import {
+  essentialItemsSentence,
+  type EssentialItemsSummaryLike,
+} from "./essential-items-sentence";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -85,6 +93,20 @@ export async function exportMr(projectDir: string, clean = false): Promise<strin
     // _claims.json absent — all sections will show "not available" boilerplate
   }
 
+  // Essential-items summary, if the assessment has been run.  Injected under
+  // §7's "Questionnaire(s) and items covered" sub-heading (WCA 2020 template).
+  let eiSummary: EssentialItemsSummaryLike | null = null;
+  try {
+    const assessment = await readJson<{ summary?: EssentialItemsSummaryLike }>(
+      path.join(projectDir, "drafts", "essential-items", "_assessment.json"),
+    );
+    if (assessment.summary && typeof assessment.summary.collected === "number") {
+      eiSummary = assessment.summary;
+    }
+  } catch {
+    // _assessment.json absent or incomplete — omit the sentence entirely.
+  }
+
   // ── Build Markdown document ──────────────────────────────────────────────
   const today = new Date().toISOString().slice(0, 10);
 
@@ -101,7 +123,11 @@ export async function exportMr(projectDir: string, clean = false): Promise<strin
     const claims = sectionData?.claims ?? [];
     const subheadings = subheadingsFor(n);
 
-    if (claims.length === 0) {
+    // §7 only: the derived essential-items sentence, injected under the
+    // "Questionnaire(s) and items covered" sub-heading when an assessment exists.
+    const eiText = n === 7 && eiSummary ? essentialItemsSentence(eiSummary) : null;
+
+    if (claims.length === 0 && !eiText) {
       // No sourceable content for this section — single section-level note.
       // Approval status does not gate the export.
       md += `*${NOT_AVAILABLE_NOTE}*\n\n`;
@@ -121,12 +147,18 @@ export async function exportMr(projectDir: string, clean = false): Promise<strin
       for (const label of subheadings) {
         md += `#### ${label}\n\n`;
         const group = claims.filter((c) => c.subheading === label);
-        if (group.length === 0) {
+        for (const claim of group) {
+          md += claimMarkdown(claim, clean);
+        }
+        // Inject the essential-items sentence after this sub-heading's own
+        // claims (§7 "Questionnaire(s) and items covered" only).
+        const injectEi = eiText && label === QUESTIONNAIRE_ITEMS_SUBHEADING;
+        if (injectEi) {
+          md += `*${eiText}*\n\n`;
+        }
+        // Empty sub-heading with no injected content → standard "not available".
+        if (group.length === 0 && !injectEi) {
           md += `*${NOT_AVAILABLE_NOTE}*\n\n`;
-        } else {
-          for (const claim of group) {
-            md += claimMarkdown(claim, clean);
-          }
         }
       }
     }
