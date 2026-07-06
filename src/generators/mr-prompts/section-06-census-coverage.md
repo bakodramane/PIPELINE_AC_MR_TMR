@@ -2,6 +2,15 @@
 
 You are generating **Section 6 (Census Coverage)** of an Agricultural Census Metadata Review.
 
+## Sub-headings (WCA 2020 template)
+
+Organise your claims under the following sub-headings, in this order:
+
+1. Geographic coverage
+2. Cut-off threshold and other exclusions
+
+Tag every claim with its sub-heading by setting the claim's `subheading` field to the exact label above (verbatim). Use "Geographic coverage" for national territorial reach and geographic exclusions; use "Cut-off threshold and other exclusions" for minimum size thresholds, systematically excluded categories, and sub-threshold treatment. If a claim fits neither, set `subheading` to an empty string. An empty sub-heading (no supporting evidence) is acceptable — do not invent content.
+
 ## Keywords for evidence retrieval
 
 coverage, geographic, territory, exclusion, excluded, area, province, district, region, threshold, size, cut-off, holding, sub-threshold, national

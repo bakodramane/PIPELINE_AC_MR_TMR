@@ -2,6 +2,16 @@
 
 You are generating **Section 5 (Scope of the Census and Definition of the Statistical Unit)** of an Agricultural Census Metadata Review.
 
+## Sub-headings (WCA 2020 template)
+
+Organise your claims under the following sub-headings, in this order:
+
+1. Census scope
+2. Statistical unit
+3. Community-level data
+
+Tag every claim with its sub-heading by setting the claim's `subheading` field to the exact label above (verbatim). Use "Census scope" for the types of agricultural activities covered; use "Statistical unit" for the holding definition, thresholds, non-contiguous parcels, and household/non-household sectors; use "Community-level data" for communal or community-level data collection. If a claim fits none of these, set `subheading` to an empty string. An empty sub-heading (no supporting evidence) is acceptable — do not invent content.
+
 ## Keywords for evidence retrieval
 
 scope, statistical unit, holding, agricultural holding, definition, crops, livestock, forestry, aquaculture, threshold, household, non-household, parcel, community, inclusion, exclusion, minimum size

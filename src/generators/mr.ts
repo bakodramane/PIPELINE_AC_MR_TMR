@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { generate } from "../providers/index";
 import type { Model } from "../providers/types";
 import { retrieveEvidence } from "./evidence";
+import { subheadingsFor } from "./mr-subheadings";
 import { readEvidence, appendAuditEvent } from "../project/io";
 import type { AuditEvent, PageJson } from "../project/schema";
 
@@ -233,6 +234,8 @@ interface GeneratedClaim {
   deviation_flags: string[];
   human_edited: boolean;
   unverified_citation?: boolean;
+  /** WCA 2020 template sub-heading label (sections 2, 3, 5, 6, 7 only). */
+  subheading?: string;
 }
 
 interface ModelClaimsResponse {
@@ -302,6 +305,31 @@ function buildUserPrompt(
   sectionInstruction: string,
   evidenceBlock: string,
 ): string {
+  const subheadings = subheadingsFor(sectionNumber);
+  const hasSubheadings = subheadings.length > 0;
+
+  // Sub-heading organising instructions (sections 2, 3, 5, 6, 7 only).
+  const subheadingBlock = hasSubheadings
+    ? `
+## Sub-headings for this section
+
+Organise your claims under the following sub-headings for this section, in this order:
+${subheadings.map((s, i) => `${i + 1}. ${s}`).join("\n")}
+
+Assign every claim to the most appropriate sub-heading by setting its \`subheading\` field to the exact sub-heading label above (copy it verbatim, including capitalisation and punctuation). If a claim does not fit any sub-heading, set \`subheading\` to an empty string "" and it will appear before the first sub-heading. Do not invent content for a sub-heading with no supporting evidence — an empty sub-heading is acceptable.
+`
+    : "";
+
+  // The subheading field appears in the JSON template only for the five
+  // structured sections, to avoid confusing the model on the other ten.
+  const subheadingJsonLine = hasSubheadings
+    ? `\n      "subheading": "<one of the sub-heading labels above, or \\"\\" if none fits>",`
+    : "";
+
+  const subheadingRule = hasSubheadings
+    ? `\n- Set the "subheading" field on every claim to one of the sub-heading labels listed above (verbatim), or to "" when no sub-heading fits.`
+    : "";
+
   return `## Task
 
 Generate Section ${sectionNumber} of an Agricultural Census Metadata Review, following the MR system prompt instructions above.
@@ -309,7 +337,7 @@ Generate Section ${sectionNumber} of an Agricultural Census Metadata Review, fol
 ## Section-Specific Instructions
 
 ${sectionInstruction}
-
+${subheadingBlock}
 ## Evidence Pages
 
 The following pages have been retrieved from the indexed census documents. Base every claim exclusively on the content of these pages.
@@ -330,7 +358,7 @@ The JSON must follow this exact structure:
       "text": "The claim text as a single complete prose sentence.",
       "sources": [
         { "page_id": "<exact page_id from Evidence Pages above>", "passage_offset": [0, 0] }
-      ],
+      ],${subheadingJsonLine}
       "deviation_flags": [],
       "human_edited": false
     }
@@ -343,7 +371,7 @@ Rules:
 - passage_offset should always be [0, 0].
 - claim_id values must follow the pattern "${sectionNumber}.1", "${sectionNumber}.2", etc.
 - Each claim must be a single, complete, factual prose sentence that could stand alone.
-- Do not include claims for which no supporting evidence page is available.`;
+- Do not include claims for which no supporting evidence page is available.${subheadingRule}`;
 }
 
 /**

@@ -28,6 +28,7 @@ import {
 } from "../types/ui";
 import { MODELS_BY_TIER, DEFAULT_MR_MODEL, getModelInfo } from "../providers/model-registry";
 import type { Model } from "../providers/types";
+import { subheadingsFor, NOT_AVAILABLE_NOTE } from "../generators/mr-subheadings";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -200,6 +201,76 @@ function ClaimItem({ claim }: { claim: Claim }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sub-heading separator (WCA 2020 template, sections 2, 3, 5, 6, 7)
+// ---------------------------------------------------------------------------
+
+function SubheadingLabel({ label }: { label: string }) {
+  return (
+    <div className="mt-3 mb-1 pb-1 border-b border-[#1B4F23]/20 first:mt-0">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1B4F23]">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Renders a section's claims, grouped under WCA template sub-headings for
+ * sections 2, 3, 5, 6, 7.  Claims with an empty/missing `subheading` (including
+ * every claim from a pre-sub-heading draft) render first, ungrouped.  A
+ * sub-heading with no claims shows the standard "not available" note.
+ * Sections without sub-headings render as a flat claim list.
+ */
+function SectionClaimsList({
+  sectionNumber,
+  claims,
+}: {
+  sectionNumber: number;
+  claims: Claim[];
+}) {
+  const subheadings = subheadingsFor(sectionNumber);
+
+  if (subheadings.length === 0) {
+    return (
+      <div>
+        {claims.map((claim) => (
+          <ClaimItem key={claim.claim_id} claim={claim} />
+        ))}
+      </div>
+    );
+  }
+
+  const ungrouped = claims.filter(
+    (c) => !subheadings.includes(c.subheading ?? ""),
+  );
+
+  return (
+    <div>
+      {ungrouped.map((claim) => (
+        <ClaimItem key={claim.claim_id} claim={claim} />
+      ))}
+      {subheadings.map((label) => {
+        const group = claims.filter((c) => c.subheading === label);
+        return (
+          <div key={label}>
+            <SubheadingLabel label={label} />
+            {group.length === 0 ? (
+              <p className="py-2 text-sm text-gray-400 italic">
+                {NOT_AVAILABLE_NOTE}
+              </p>
+            ) : (
+              group.map((claim) => (
+                <ClaimItem key={claim.claim_id} claim={claim} />
+              ))
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -490,11 +561,10 @@ function SectionCard({
               the raw output.
             </p>
           ) : (
-            <div>
-              {section.claims.map((claim) => (
-                <ClaimItem key={claim.claim_id} claim={claim} />
-              ))}
-            </div>
+            <SectionClaimsList
+              sectionNumber={section.number}
+              claims={section.claims}
+            />
           )}
 
           <div className="mt-3 flex flex-wrap gap-2">

@@ -2,6 +2,16 @@
 
 You are generating **Section 2 (Legal Basis and Organisation)** of an Agricultural Census Metadata Review.
 
+## Sub-headings (WCA 2020 template)
+
+Organise your claims under the following sub-headings, in this order:
+
+1. Legal framework
+2. Institutional framework and international collaboration
+3. Census staff
+
+Tag every claim with its sub-heading by setting the claim's `subheading` field to the exact label above (verbatim). Use "Institutional framework and international collaboration" for the lead institution, other institutions, international/technical collaboration, and organisational hierarchy; use "Census staff" for enumerator, supervisor, and other staffing details. If a claim fits none of these, set `subheading` to an empty string. An empty sub-heading (no supporting evidence) is acceptable — do not invent content.
+
 ## Keywords for evidence retrieval
 
 law, legal, decree, regulation, act, statute, ordinance, institution, ministry, organisation, authority, lead, staff, enumerator, supervisor, hierarchy, mandate, confidentiality

@@ -195,6 +195,14 @@ export interface Claim {
   deviation_flags: string[];
   /** True when a statistician has manually edited this claim */
   human_edited: boolean;
+  /**
+   * Optional WCA 2020 template sub-heading this claim belongs to (sections 2,
+   * 3, 5, 6, 7 only).  Matches one of the labels in mr-subheadings.ts, or is
+   * empty/absent for the ten unstructured sections and for claims that do not
+   * fit any sub-heading.  Older drafts predate this field — treat a missing
+   * value as ungrouped.
+   */
+  subheading?: string;
 }
 
 /** One section block inside _claims.json */

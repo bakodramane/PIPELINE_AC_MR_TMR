@@ -22,8 +22,9 @@
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import type { Manifest, ClaimsJson } from "../project/schema";
+import type { Manifest, ClaimsJson, Claim } from "../project/schema";
 import { MR_SECTION_TITLES } from "../types/ui";
+import { subheadingsFor, NOT_AVAILABLE_NOTE } from "./mr-subheadings";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -41,6 +42,19 @@ async function readJson<T>(filePath: string): Promise<T> {
 function extractPageNum(pageId: string): string {
   const match = pageId.match(/-p0*(\d+)$/);
   return match ? String(parseInt(match[1], 10)) : "?";
+}
+
+/** Render one claim's text plus (draft-only) source reference lines. */
+function claimMarkdown(claim: Claim, clean: boolean): string {
+  let md = `${claim.text}\n`;
+  // Source citations are internal references — omit them in the clean version.
+  if (!clean) {
+    for (const src of claim.sources) {
+      const pageNum = extractPageNum(src.page_id);
+      md += `> Source: ${src.page_id}, p.${pageNum}\n`;
+    }
+  }
+  return md + `\n`;
 }
 
 // ---------------------------------------------------------------------------
@@ -84,24 +98,36 @@ export async function exportMr(projectDir: string, clean = false): Promise<strin
     md += `### ${n}. ${title}\n\n`;
 
     const sectionData = claimsJson[`section_${n}`];
+    const claims = sectionData?.claims ?? [];
+    const subheadings = subheadingsFor(n);
 
-    // Show "not available" only when the generator found no sourceable content
-    // for this section (zero claims).  Approval status does not gate the export.
-    if (!sectionData || sectionData.claims.length === 0) {
-      md +=
-        `*Information on this point was not available in the source documents provided.*\n\n`;
+    if (claims.length === 0) {
+      // No sourceable content for this section — single section-level note.
+      // Approval status does not gate the export.
+      md += `*${NOT_AVAILABLE_NOTE}*\n\n`;
+    } else if (subheadings.length === 0) {
+      // Unstructured section (§1, §4, §8–§15) — flat claim list, unchanged.
+      for (const claim of claims) {
+        md += claimMarkdown(claim, clean);
+      }
     } else {
-      for (const claim of sectionData.claims) {
-        md += `${claim.text}\n`;
-        // Source citations are internal references — omit them in the clean
-        // (external distribution) version.  Draft mode keeps them for review.
-        if (!clean) {
-          for (const src of claim.sources) {
-            const pageNum = extractPageNum(src.page_id);
-            md += `> Source: ${src.page_id}, p.${pageNum}\n`;
+      // Structured section (§2, §3, §5, §6, §7) — group under WCA template
+      // sub-headings (`#### `). Claims with an empty/missing subheading
+      // (including all claims from pre-sub-heading drafts) render first.
+      const ungrouped = claims.filter((c) => !subheadings.includes(c.subheading ?? ""));
+      for (const claim of ungrouped) {
+        md += claimMarkdown(claim, clean);
+      }
+      for (const label of subheadings) {
+        md += `#### ${label}\n\n`;
+        const group = claims.filter((c) => c.subheading === label);
+        if (group.length === 0) {
+          md += `*${NOT_AVAILABLE_NOTE}*\n\n`;
+        } else {
+          for (const claim of group) {
+            md += claimMarkdown(claim, clean);
           }
         }
-        md += `\n`;
       }
     }
 

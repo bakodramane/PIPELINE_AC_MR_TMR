@@ -2,6 +2,15 @@
 
 You are generating **Section 3 (Reference Date and Period)** of an Agricultural Census Metadata Review.
 
+## Sub-headings (WCA 2020 template)
+
+Organise your claims under the following sub-headings, in this order:
+
+1. Reference day
+2. Reference periods
+
+Tag every claim with its sub-heading by setting the claim's `subheading` field to the exact label above (verbatim). Use "Reference day" for stock-variable reference date(s); use "Reference periods" for flow-variable agricultural year(s) / date ranges. If a claim fits neither, set `subheading` to an empty string. An empty sub-heading (no supporting evidence) is acceptable — do not invent content.
+
 ## Keywords for evidence retrieval
 
 reference date, reference period, reference day, agricultural year, stock, flow, calendar, interview, crop year, livestock, growing season

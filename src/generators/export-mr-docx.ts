@@ -23,8 +23,9 @@ import {
   Paragraph,
   TextRun,
 } from "docx";
-import type { Manifest, ClaimsJson } from "../project/schema";
+import type { Manifest, ClaimsJson, Claim } from "../project/schema";
 import { MR_SECTION_TITLES } from "../types/ui";
+import { subheadingsFor, NOT_AVAILABLE_NOTE } from "./mr-subheadings";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -46,6 +47,54 @@ function hRule(): Paragraph {
     spacing: { before: 120, after: 120 },
     children: [],
   });
+}
+
+/**
+ * A WCA template sub-heading — Heading 2, visually subordinate to the section's
+ * Heading 1: smaller (12pt), still bold, FAO green.
+ */
+function subheadingParagraph(label: string): Paragraph {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_2,
+    spacing: { before: 120, after: 60 },
+    children: [
+      new TextRun({ text: label, bold: true, color: FAO_GREEN, size: 24 }),
+    ],
+  });
+}
+
+/** The standard italic grey "not available" note for an empty (sub-)section. */
+function notAvailableParagraph(): Paragraph {
+  return new Paragraph({
+    children: [
+      new TextRun({ text: NOT_AVAILABLE_NOTE, italics: true, color: GREY }),
+    ],
+    spacing: { after: 160 },
+  });
+}
+
+/** Render one claim as its text paragraph plus (draft-only) a source line. */
+function claimParagraphs(claim: Claim, clean: boolean): Paragraph[] {
+  const out: Paragraph[] = [
+    new Paragraph({
+      children: [new TextRun({ text: claim.text })],
+      spacing: { after: 80 },
+    }),
+  ];
+  // Source citations are internal references — omit them in the clean
+  // (external distribution) version.  Draft mode keeps them for review.
+  if (!clean && claim.sources.length > 0) {
+    const sourceText = claim.sources.map((s) => s.page_id).join(", ");
+    out.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: `Source: ${sourceText}`, color: GREY, size: 18 }),
+        ],
+        spacing: { after: 120 },
+      }),
+    );
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -162,46 +211,36 @@ export async function exportMrDocx(projectDir: string, clean = false): Promise<s
     );
 
     const sectionData = claimsJson[`section_${n}`];
+    const claims = sectionData?.claims ?? [];
+    const subheadings = subheadingsFor(n);
 
-    // Show "not available" only when the generator found no sourceable content
-    // for this section (zero claims).  Approval status does not gate the export.
-    if (!sectionData || sectionData.claims.length === 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: "Information on this point was not available in the source documents provided.",
-              italics: true,
-              color: GREY,
-            }),
-          ],
-          spacing: { after: 160 },
-        }),
-      );
+    if (claims.length === 0) {
+      // No sourceable content for this section — single section-level note.
+      // Approval status does not gate the export.
+      children.push(notAvailableParagraph());
+    } else if (subheadings.length === 0) {
+      // Unstructured section (§1, §4, §8–§15) — flat claim list, unchanged.
+      for (const claim of claims) {
+        children.push(...claimParagraphs(claim, clean));
+      }
     } else {
-      for (const claim of sectionData.claims) {
-        children.push(
-          new Paragraph({
-            children: [new TextRun({ text: claim.text })],
-            spacing: { after: 80 },
-          }),
-        );
-        // Source citations are internal references — omit them in the clean
-        // (external distribution) version.  Draft mode keeps them for review.
-        if (!clean && claim.sources.length > 0) {
-          const sourceText = claim.sources.map((s) => s.page_id).join(", ");
-          children.push(
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: `Source: ${sourceText}`,
-                  color: GREY,
-                  size: 18,
-                }),
-              ],
-              spacing: { after: 120 },
-            }),
-          );
+      // Structured section (§2, §3, §5, §6, §7) — group claims under the WCA
+      // template sub-headings, in template order.  Claims whose `subheading`
+      // is empty/missing (including all claims from pre-sub-heading drafts)
+      // render first, before the first sub-heading.
+      const ungrouped = claims.filter((c) => !subheadings.includes(c.subheading ?? ""));
+      for (const claim of ungrouped) {
+        children.push(...claimParagraphs(claim, clean));
+      }
+      for (const label of subheadings) {
+        children.push(subheadingParagraph(label));
+        const group = claims.filter((c) => c.subheading === label);
+        if (group.length === 0) {
+          children.push(notAvailableParagraph());
+        } else {
+          for (const claim of group) {
+            children.push(...claimParagraphs(claim, clean));
+          }
         }
       }
     }
