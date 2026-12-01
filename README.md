@@ -2,6 +2,10 @@
 
 A desktop application that generates FAO World Programme for the Census of Agriculture (WCA 2020) Metadata Reviews and Tables of Main Results from national agricultural census source documents using large language model APIs.
 
+## Public use and data protection
+
+This application prepares draft census documentation for expert review; generated text and tables must not be treated as approved official statistics. Although project files are stored locally, generation uses external LLM APIs and may transmit selected source-document content to the configured provider. Process only documents you are authorised to share with that provider, follow applicable organisational policies, and never publish credentials or confidential project files in issues or pull requests. The public repository is not evidence of institutional endorsement or authorisation to redistribute its reference documents.
+
 ## Overview
 
 The Ag Census MR TMR Compiler is designed to assist FAO statisticians in producing two standardised outputs from a country's agricultural census documents. It ingests national census PDFs and Excel workbooks, indexes their content into a searchable evidence store, and uses configurable LLM providers to generate a fifteen-section Metadata Review (MR) and a set of twenty-three WCA 2020 sub-tables forming the Table of Main Results (TMR). Every generated claim and every populated cell is traceable to a specific page or table in the source documents.
@@ -92,4 +96,4 @@ The application is built with Tauri 2.x (Rust shell), React, TypeScript, and Vit
 
 Author: D. Bako. The methodology follows the FAO World Programme for the Census of Agriculture (WCA) 2020.
 
-Licence: [to be specified]
+Licence: not yet specified. The repository is publicly viewable, but no repository-level open-source licence has been granted. Confirm code and source-document reuse rights with the relevant rights holders before reuse or redistribution.
