@@ -52,3 +52,9 @@ country-projects/
 # Test coverage
 coverage/
 .nyc_output/
+
+# Local sessions and personal command notes
+.Rhistory
+.RData
+.Ruserdata
+/cd.txt
